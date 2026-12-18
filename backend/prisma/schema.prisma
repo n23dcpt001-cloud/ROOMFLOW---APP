@@ -1,0 +1,196 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+// ================= ENUMS =================
+
+enum Role {
+  LANDLORD
+  TENANT
+}
+
+enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+}
+
+enum ContractStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  OVERDUE
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+}
+
+// ================= MODELS (PHẦN THÀNH VIÊN 1) =================
+
+model User {
+  id            Int        @id @default(autoincrement())
+  email         String     @unique
+  password      String
+  fullName      String
+  phone         String?
+  role          Role       @default(LANDLORD)
+  refreshToken  String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  properties    Property[]
+  tenantsOwned  Tenant[]   @relation("LandlordTenants")
+  tenantProfile Tenant?    @relation("TenantAccount")
+}
+
+model Property {
+  id          Int      @id @default(autoincrement())
+  name        String
+  address     String
+  description String?
+  ownerId     Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  rooms       Room[]
+}
+
+model Room {
+  id              Int              @id @default(autoincrement())
+  roomNumber      String
+  floor           Int              @default(1)
+  area            Float?
+  basePrice       Int
+  status          RoomStatus       @default(AVAILABLE)
+  description     String?
+  propertyId      Int
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  property        Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  contracts       Contract[]
+  utilityReadings UtilityReading[]
+  invoices        Invoice[]
+
+  @@unique([propertyId, roomNumber])
+}
+
+model Tenant {
+  id        Int        @id @default(autoincrement())
+  fullName  String
+  phone     String
+  email     String?
+  idCard    String?
+  address   String?
+  ownerId   Int
+  userId    Int?       @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  owner     User       @relation("LandlordTenants", fields: [ownerId], references: [id], onDelete: Cascade)
+  user      User?      @relation("TenantAccount", fields: [userId], references: [id], onDelete: SetNull)
+  contracts Contract[]
+}
+
+// ================= MODELS (PHẦN THÀNH VIÊN 2) =================
+
+model Contract {
+  id               Int            @id @default(autoincrement())
+  roomId           Int
+  tenantId         Int
+  startDate        DateTime
+  endDate          DateTime
+  monthlyRent      Int
+  deposit          Int            @default(0)
+  electricityPrice Int            @default(3500)
+  waterPrice       Int            @default(15000)
+  status           ContractStatus @default(ACTIVE)
+  note             String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  room             Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoices         Invoice[]
+}
+
+model UtilityReading {
+  id          Int      @id @default(autoincrement())
+  roomId      Int
+  month       Int
+  year        Int
+  electricOld Int
+  electricNew Int
+  waterOld    Int
+  waterNew    Int
+  recordedAt  DateTime @default(now())
+
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, month, year])
+}
+
+model Invoice {
+  id             Int           @id @default(autoincrement())
+  invoiceCode    String        @unique
+  contractId     Int
+  roomId         Int
+  month          Int
+  year           Int
+  roomCharge     Int
+  electricCharge Int           @default(0)
+  waterCharge    Int           @default(0)
+  extraFee       Int           @default(0)
+  totalAmount    Int
+  dueDate        DateTime
+  status         InvoiceStatus @default(UNPAID)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  contract       Contract      @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  room           Room          @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@unique([contractId, month, year])
+}
+
+model InvoiceItem {
+  id          Int     @id @default(autoincrement())
+  invoiceId   Int
+  name        String
+  amount      Int
+  description String?
+
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        Int           @id @default(autoincrement())
+  invoiceId Int
+  amount    Int
+  method    PaymentMethod @default(BANK_TRANSFER)
+  paidAt    DateTime      @default(now())
+  note      String?
+
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
