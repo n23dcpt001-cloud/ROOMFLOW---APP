@@ -18,6 +18,20 @@ const errorHandler = (err, req, res, next) => {
       message = 'Số phòng này đã tồn tại trong khu trọ';
     } else if (target.includes('email')) {
       message = 'Email này đã tồn tại';
+    } else if (
+      target.includes('roomId') &&
+      target.includes('month') &&
+      target.includes('year')
+    ) {
+      message = 'Chỉ số điện nước của phòng trong tháng này đã được ghi';
+    } else if (target.includes('invoiceCode')) {
+      message = 'Mã hóa đơn này đã tồn tại';
+    } else if (
+      target.includes('contractId') &&
+      target.includes('month') &&
+      target.includes('year')
+    ) {
+      message = 'Hóa đơn của hợp đồng trong tháng này đã tồn tại';
     }
 
     return res.status(409).json({
