@@ -6,6 +6,8 @@ const authRoutes = require('./routes/auth.routes');
 const propertyRoutes = require('./routes/property.routes');
 const roomRoutes = require('./routes/room.routes');
 const tenantRoutes = require('./routes/tenant.routes');
+const contractRoutes = require('./routes/contract.routes');
+const utilityRoutes = require('./routes/utility.routes');
 const { errorHandler } = require('./middlewares/error.middleware');
 
 const app = express();
@@ -29,18 +31,15 @@ app.use('/api/auth', authRoutes);
 app.use('/api/properties', propertyRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/tenants', tenantRoutes);
+app.use('/api/contracts', contractRoutes);
+app.use('/api/utilities', utilityRoutes);
 
-// Chặng 2 & 3 sẽ gắn thêm tại đây:
-// app.use('/api/contracts', contractRoutes);
-// app.use('/api/utilities', utilityRoutes);
-// app.use('/api/invoices', invoiceRoutes);
 
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'API endpoint không tồn tại' });
 });
 
-// Global error handler (luôn đặt cuối cùng)
 app.use(errorHandler);
 
 module.exports = app;
