@@ -1,4 +1,6 @@
 const prisma = require('../config/prisma');
+const { sendInvoiceReminderEmail } = require('../services/email.service');
+const { generateInvoicePdfBuffer } = require('../services/pdf.service');
 const {
   parsePositiveInt,
   parseNonNegativeInt,
@@ -1060,6 +1062,139 @@ const deletePayment = async (req, res, next) => {
     return next(err);
   }
 };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// POST /api/invoices/:id/send-reminder
+const sendInvoiceReminder = async (req, res, next) => {
+  try {
+    const ownerId = getOwnerId(req);
+    await syncOverdueInvoices(ownerId);
+
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      throw createHttpError(400, 'ID hóa đơn không hợp lệ');
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        id,
+        room: { property: { ownerId } },
+      },
+      include: INVOICE_INCLUDE,
+    });
+
+    if (!invoice) {
+      throw createHttpError(404, 'Không tìm thấy hóa đơn');
+    }
+
+    const recipientEmail =
+      normalizeOptionalString(req.body?.email) ||
+      normalizeOptionalString(invoice.contract?.tenant?.email);
+
+    if (!recipientEmail) {
+      throw createHttpError(
+        400,
+        'Người thuê chưa có email. Vui lòng nhập email người nhận.'
+      );
+    }
+
+    if (!EMAIL_REGEX.test(recipientEmail)) {
+      throw createHttpError(400, 'Địa chỉ email người nhận không hợp lệ');
+    }
+
+    const customMessage = normalizeOptionalString(req.body?.message);
+    if (customMessage && customMessage.length > 2000) {
+      throw createHttpError(400, 'Lời nhắn tối đa 2.000 ký tự');
+    }
+
+    let landlordName = normalizeOptionalString(req.user?.fullName);
+    if (!landlordName) {
+      const landlord = await prisma.user.findUnique({
+        where: { id: ownerId },
+        select: { fullName: true },
+      });
+      landlordName = landlord?.fullName || null;
+    }
+
+    const formatted = formatInvoice(invoice);
+    const result = await sendInvoiceReminderEmail({
+      invoice: formatted,
+      paidAmount: formatted.paidAmount,
+      remainingAmount: formatted.remainingAmount,
+      recipientEmail,
+      customMessage,
+      landlordName,
+    });
+
+    return res.json({
+      success: true,
+      message:
+        result.mode === 'ethereal'
+          ? 'Đã gửi email nhắc thanh toán (chế độ test Ethereal).'
+          : 'Đã gửi email nhắc thanh toán thành công.',
+      data: result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// GET /api/invoices/:id/pdf
+const exportInvoicePdf = async (req, res, next) => {
+  try {
+    const ownerId = getOwnerId(req);
+    await syncOverdueInvoices(ownerId);
+
+    const id = parsePositiveInt(req.params.id);
+    if (!id) {
+      throw createHttpError(400, 'ID hóa đơn không hợp lệ');
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        id,
+        room: { property: { ownerId } },
+      },
+      include: INVOICE_INCLUDE,
+    });
+
+    if (!invoice) {
+      throw createHttpError(404, 'Không tìm thấy hóa đơn');
+    }
+
+    const utilityReading = await prisma.utilityReading.findUnique({
+      where: {
+        roomId_month_year: {
+          roomId: invoice.roomId,
+          month: invoice.month,
+          year: invoice.year,
+        },
+      },
+    });
+
+    const formatted = formatInvoice(invoice);
+    const pdfBuffer = await generateInvoicePdfBuffer({
+      invoice: formatted,
+      paidAmount: formatted.paidAmount,
+      remainingAmount: formatted.remainingAmount,
+      utilityReading: utilityReading || null,
+    });
+
+    const safeCode = String(
+      invoice.invoiceCode || `invoice-${invoice.id}`
+    ).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeCode}.pdf"`
+    );
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.status(200).send(pdfBuffer);
+  } catch (err) {
+    return next(err);
+  }
+};
 
 module.exports = {
   getInvoices,
@@ -1071,4 +1206,6 @@ module.exports = {
   deleteInvoice,
   addPayment,
   deletePayment,
+  sendInvoiceReminder,
+  exportInvoicePdf,
 };

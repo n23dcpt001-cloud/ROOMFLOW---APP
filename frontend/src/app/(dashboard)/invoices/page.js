@@ -8,22 +8,27 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   Droplets,
+  ExternalLink,
   Eye,
   Info,
   Layers,
   Loader2,
+  Mail,
   Pencil,
   Plus,
   Receipt,
   RefreshCw,
   Search,
+  Send,
   Trash2,
   Wallet,
   X,
   Zap,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { sendInvoiceReminderAction } from './actions';
 
 const STATUS_META = {
   UNPAID: {
@@ -177,6 +182,17 @@ export default function InvoicesPage() {
     method: 'BANK_TRANSFER',
     paidAt: getTodayInput(),
     note: '',
+  });
+
+  // PDF & Email reminder states
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [reminderSubmitting, setReminderSubmitting] = useState(false);
+  const [reminderError, setReminderError] = useState('');
+  const [reminderSuccess, setReminderSuccess] = useState(null);
+  const [reminderForm, setReminderForm] = useState({
+    email: '',
+    message: '',
   });
 
   // Delete invoice modal
@@ -406,7 +422,10 @@ export default function InvoicesPage() {
       roomCharge: Number(form.roomCharge || 0),
       electricCharge: Number(form.electricCharge || 0),
       waterCharge: Number(form.waterCharge || 0),
-      extraFee: cleanedItems.length > 0 ? computedItemsTotal : Number(form.extraFee || 0),
+      extraFee:
+        cleanedItems.length > 0
+          ? computedItemsTotal
+          : Number(form.extraFee || 0),
       dueDate: form.dueDate,
       items: cleanedItems,
     };
@@ -415,7 +434,10 @@ export default function InvoicesPage() {
     try {
       if (editingInvoice) {
         await api.put(`/invoices/${editingInvoice.id}`, payload);
-        showBanner('success', `Đã cập nhật hóa đơn ${editingInvoice.invoiceCode}.`);
+        showBanner(
+          'success',
+          `Đã cập nhật hóa đơn ${editingInvoice.invoiceCode}.`
+        );
       } else {
         await api.post('/invoices', {
           ...payload,
@@ -464,7 +486,10 @@ export default function InvoicesPage() {
       }
       const res = await api.post('/invoices/generate-monthly', payload);
       setBatchResult(res?.data?.data || null);
-      showBanner('success', res?.data?.message || 'Đã xử lý lập hóa đơn hàng loạt.');
+      showBanner(
+        'success',
+        res?.data?.message || 'Đã xử lý lập hóa đơn hàng loạt.'
+      );
       fetchInvoices();
     } catch (err) {
       setBatchError(getErrorMessage(err));
@@ -479,6 +504,13 @@ export default function InvoicesPage() {
     setDetailLoading(true);
     setPaymentError('');
     setConfirmDeletePaymentId(null);
+    setReminderOpen(false);
+    setReminderError('');
+    setReminderSuccess(null);
+    setReminderForm({
+      email: invoice.contract?.tenant?.email || '',
+      message: '',
+    });
     setDetailInvoice(invoice);
     setPaymentForm({
       amount: invoice.remainingAmount > 0 ? String(invoice.remainingAmount) : '',
@@ -494,6 +526,10 @@ export default function InvoicesPage() {
         setPaymentForm((prev) => ({
           ...prev,
           amount: full.remainingAmount > 0 ? String(full.remainingAmount) : '',
+        }));
+        setReminderForm((prev) => ({
+          ...prev,
+          email: prev.email || full.contract?.tenant?.email || '',
         }));
       }
     } catch (err) {
@@ -529,7 +565,8 @@ export default function InvoicesPage() {
           utilityReading: prev?.utilityReading || null,
         }));
         setPaymentForm({
-          amount: updated.remainingAmount > 0 ? String(updated.remainingAmount) : '',
+          amount:
+            updated.remainingAmount > 0 ? String(updated.remainingAmount) : '',
           method: 'BANK_TRANSFER',
           paidAt: getTodayInput(),
           note: '',
@@ -560,7 +597,8 @@ export default function InvoicesPage() {
         }));
         setPaymentForm((prev) => ({
           ...prev,
-          amount: updated.remainingAmount > 0 ? String(updated.remainingAmount) : '',
+          amount:
+            updated.remainingAmount > 0 ? String(updated.remainingAmount) : '',
         }));
       }
       setConfirmDeletePaymentId(null);
@@ -570,6 +608,90 @@ export default function InvoicesPage() {
       setPaymentError(getErrorMessage(err));
     } finally {
       setDeletingPaymentId(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!detailInvoice) return;
+    setPdfLoading(true);
+    setPaymentError('');
+    try {
+      const res = await api.get(`/invoices/${detailInvoice.id}/pdf`, {
+        responseType: 'blob',
+      });
+
+      const disposition = res?.headers?.['content-disposition'] || '';
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      const safeCode = String(
+        detailInvoice.invoiceCode || `invoice-${detailInvoice.id}`
+      ).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = match?.[1] || `${safeCode}.pdf`;
+
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+
+      showBanner('success', `Đã xuất file ${filename}.`);
+    } catch (err) {
+      let message = getErrorMessage(err);
+      const data = err?.response?.data;
+      if (data instanceof Blob) {
+        try {
+          const text = await data.text();
+          const parsed = JSON.parse(text);
+          if (parsed?.message) message = parsed.message;
+        } catch {
+          // giữ thông báo lỗi mặc định
+        }
+      }
+      setPaymentError(message);
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const handleSendReminder = async (e) => {
+    e.preventDefault();
+    if (!detailInvoice) return;
+    setReminderError('');
+    setReminderSuccess(null);
+
+    const accessToken =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('accessToken')
+        : null;
+
+    setReminderSubmitting(true);
+    try {
+      const result = await sendInvoiceReminderAction({
+        invoiceId: detailInvoice.id,
+        email: reminderForm.email,
+        message: reminderForm.message,
+        accessToken,
+      });
+
+      if (!result?.success) {
+        setReminderError(result?.message || 'Không thể gửi email nhắc hạn.');
+        return;
+      }
+
+      setReminderSuccess({
+        message: result.message,
+        to: result.data?.to || reminderForm.email,
+        mode: result.data?.mode || null,
+        previewUrl: result.data?.previewUrl || null,
+      });
+      showBanner('success', result.message);
+    } catch (err) {
+      setReminderError(getErrorMessage(err));
+    } finally {
+      setReminderSubmitting(false);
     }
   };
 
@@ -611,7 +733,8 @@ export default function InvoicesPage() {
             Hóa đơn &amp; Thanh toán
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Lập hóa đơn theo tháng, tự động lấy chỉ số điện nước và theo dõi công nợ.
+            Lập hóa đơn theo tháng, tự động lấy chỉ số điện nước và theo dõi
+            công nợ.
           </p>
         </div>
 
@@ -672,10 +795,14 @@ export default function InvoicesPage() {
               <Receipt className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{summary.count}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">
+            {summary.count}
+          </p>
           <p className="mt-1 text-xs text-slate-500">
             {summary.paidCount} đã thu • {summary.unpaidCount} chưa thu •{' '}
-            <span className="text-rose-600">{summary.overdueCount} quá hạn</span>
+            <span className="text-rose-600">
+              {summary.overdueCount} quá hạn
+            </span>
           </p>
         </div>
 
@@ -1095,8 +1222,8 @@ export default function InvoicesPage() {
                           {previewData.alreadyExists ? (
                             <p className="font-semibold">
                               Hợp đồng này đã có hóa đơn{' '}
-                              {previewData.existingInvoice?.invoiceCode} trong kỳ{' '}
-                              {String(previewData.month).padStart(2, '0')}/
+                              {previewData.existingInvoice?.invoiceCode} trong
+                              kỳ {String(previewData.month).padStart(2, '0')}/
                               {previewData.year}. Bạn không thể tạo trùng.
                             </p>
                           ) : previewData.hasReading ? (
@@ -1107,8 +1234,7 @@ export default function InvoicesPage() {
                                 {previewData.year}:
                               </p>
                               <p>
-                                Điện:{' '}
-                                {previewData.utilityReading.electricOld} →{' '}
+                                Điện: {previewData.utilityReading.electricOld} →{' '}
                                 {previewData.utilityReading.electricNew} (
                                 {previewData.electricUsed} kWh ×{' '}
                                 {formatCurrency(previewData.electricPrice)} ={' '}
@@ -1132,8 +1258,8 @@ export default function InvoicesPage() {
                             <p>
                               Chưa có chỉ số điện nước kỳ{' '}
                               {String(previewData.month).padStart(2, '0')}/
-                              {previewData.year}. Tiền điện &amp; nước tạm để 0 đ
-                              (bạn có thể nhập tay hoặc ghi điện nước trước).
+                              {previewData.year}. Tiền điện &amp; nước tạm để 0
+                              đ (bạn có thể nhập tay hoặc ghi điện nước trước).
                             </p>
                           )}
                         </div>
@@ -1605,6 +1731,149 @@ export default function InvoicesPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Quick actions: PDF & Email Reminder */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={pdfLoading}
+                  onClick={handleExportPdf}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+                >
+                  {pdfLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                  ) : (
+                    <Download className="h-4 w-4 text-indigo-600" />
+                  )}
+                  Xuất hóa đơn PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReminderError('');
+                    setReminderOpen((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
+                    reminderOpen
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                  }`}
+                >
+                  <Mail className="h-4 w-4" />
+                  {detailInvoice.status === 'PAID'
+                    ? 'Gửi email xác nhận'
+                    : 'Gửi email nhắc hạn'}
+                </button>
+              </div>
+
+              {/* Email reminder panel (Next.js Server Action) */}
+              {reminderOpen && (
+                <form
+                  onSubmit={handleSendReminder}
+                  className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-indigo-900">
+                      <Mail className="h-4 w-4 text-indigo-600" />
+                      {detailInvoice.status === 'PAID'
+                        ? 'Gửi email xác nhận đã thanh toán'
+                        : 'Gửi email nhắc thanh toán'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setReminderOpen(false)}
+                      className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-600"
+                      aria-label="Đóng khung gửi email"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {reminderError && (
+                    <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{reminderError}</span>
+                    </div>
+                  )}
+
+                  {reminderSuccess && (
+                    <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        {reminderSuccess.message}
+                      </p>
+                      <p>
+                        Người nhận: <strong>{reminderSuccess.to}</strong>
+                      </p>
+                      {reminderSuccess.previewUrl && (
+                        <a
+                          href={reminderSuccess.previewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-indigo-700 underline hover:text-indigo-800"
+                        >
+                          Mở xem thử email (Ethereal)
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Email người nhận *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={reminderForm.email}
+                      onChange={(e) =>
+                        setReminderForm((prev) => ({
+                          ...prev,
+                          email: e.target.value,
+                        }))
+                      }
+                      placeholder="nguoithue@example.com"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Lời nhắn thêm (tùy chọn)
+                    </label>
+                    <textarea
+                      rows={2}
+                      maxLength={2000}
+                      value={reminderForm.message}
+                      onChange={(e) =>
+                        setReminderForm((prev) => ({
+                          ...prev,
+                          message: e.target.value,
+                        }))
+                      }
+                      placeholder="Ví dụ: Vui lòng chuyển khoản kèm nội dung mã hóa đơn..."
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={reminderSubmitting}
+                      className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {reminderSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                      Gửi email
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Cost breakdown */}
               <div className="overflow-hidden rounded-xl border border-slate-200">
