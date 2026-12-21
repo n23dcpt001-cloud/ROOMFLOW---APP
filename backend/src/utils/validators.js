@@ -56,6 +56,8 @@ const parseYear = (value) => {
 
 const VALID_ROOM_STATUSES = ['AVAILABLE', 'OCCUPIED', 'MAINTENANCE'];
 const VALID_CONTRACT_STATUSES = ['ACTIVE', 'EXPIRED', 'TERMINATED'];
+const VALID_INVOICE_STATUSES = ['UNPAID', 'PAID', 'OVERDUE'];
+const VALID_PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER'];
 
 module.exports = {
   parsePositiveInt,
@@ -66,4 +68,6 @@ module.exports = {
   parseYear,
   VALID_ROOM_STATUSES,
   VALID_CONTRACT_STATUSES,
+  VALID_INVOICE_STATUSES,
+  VALID_PAYMENT_METHODS,
 };
