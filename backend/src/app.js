@@ -8,6 +8,8 @@ const roomRoutes = require('./routes/room.routes');
 const tenantRoutes = require('./routes/tenant.routes');
 const contractRoutes = require('./routes/contract.routes');
 const utilityRoutes = require('./routes/utility.routes');
+const invoiceRoutes = require('./routes/invoice.routes');
+const dashboardRoutes = require('./routes/dashboard.routes');
 const { errorHandler } = require('./middlewares/error.middleware');
 
 const app = express();
@@ -33,6 +35,9 @@ app.use('/api/rooms', roomRoutes);
 app.use('/api/tenants', tenantRoutes);
 app.use('/api/contracts', contractRoutes);
 app.use('/api/utilities', utilityRoutes);
+app.use('/api/invoices', invoiceRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+
 
 
 // 404 handler
