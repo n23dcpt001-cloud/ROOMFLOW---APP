@@ -1,0 +1,5 @@
+{
+ "name":"roomflow-local-qa","version":"1.0.0","private":true,
+ "dependencies":{"newman":"6.2.3","smtp-server":"3.23.1"},
+ "optionalDependencies":{"@embedded-postgres/windows-x64":"16.16.0-beta.19","@embedded-postgres/linux-x64":"16.16.0-beta.19"}
+}

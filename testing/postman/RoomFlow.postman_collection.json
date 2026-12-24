@@ -1,0 +1,4839 @@
+{
+  "info": {
+    "name": "RoomFlow | QA local | develop",
+    "description": "Chạy trọn bộ, 1 lượt theo thứ tự. Chỉ localhost và CSDL QA riêng. Dùng Ethereal hoặc SMTP thử nội bộ. Tạo 3 tài khoản mẫu, xóa dữ liệu nghiệp vụ do lượt này tạo. Trạng thái từng lượt chỉ tồn tại trong Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!['http://localhost:5000/api','http://127.0.0.1:5000/api'].includes(pm.variables.get('baseUrl'))) { throw new Error('Chỉ chạy trên máy local dùng dữ liệu QA.'); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Kiểm tra dịch vụ và phiên đăng nhập",
+      "item": [
+        {
+          "name": "API-01 · API sẵn sàng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "API sẵn sàng. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date();",
+                  "const suffix=Date.now()+'-'+Math.floor(Math.random()*100000);",
+                  "const values={email:'rf.'+suffix+'@example.com',other:'rf.other.'+suffix+'@example.com',renter:'rf.tenant.'+suffix+'@example.com',pw:'Rf!'+pm.variables.replaceIn('{{$guid}}'),month:now.getMonth()+1,year:now.getFullYear(),start:now.getFullYear()+'-01-01',end:(now.getFullYear()+1)+'-12-31',due:(now.getFullYear()+1)+'-01-15',prior:now.getFullYear()-1};",
+                  "Object.entries(values).forEach(([k,x])=>pm.variables.set(k,x));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"API sẵn sàng\",()=>pm.expect(Boolean(j.message.includes('RoomFlow'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-02 · Thiếu phiên đăng nhập",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Thiếu phiên đăng nhập. Mong đợi HTTP 401. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Thiếu phiên đăng nhập\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-03 · Đăng ký Chủ trọ A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"fullName\": \"Chủ trọ A\",\n  \"password\": \"{{pw}}\",\n  \"role\": \"LANDLORD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng ký Chủ trọ A. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng ký Chủ trọ A\",()=>pm.expect(Boolean(d.role==='LANDLORD' && !('password' in d) && d.email===v('email'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-04 · Từ chối email đã đăng ký",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"fullName\": \"Chủ trọ A\",\n  \"password\": \"{{pw}}\",\n  \"role\": \"LANDLORD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Từ chối email đã đăng ký. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Từ chối email đã đăng ký\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-05 · Báo lỗi khi mật khẩu sai",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"sai-mat-khau\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Báo lỗi khi mật khẩu sai. Mong đợi HTTP 401. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Báo lỗi khi mật khẩu sai\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-06 · Đăng nhập Chủ trọ A và kiểm tra HttpOnly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{pw}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng nhập Chủ trọ A và kiểm tra HttpOnly. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng nhập Chủ trọ A và kiểm tra HttpOnly\",()=>pm.expect(Boolean(d.accessToken && d.user.role==='LANDLORD' && /refreshToken=.*HttpOnly/i.test(pm.response.headers.get('Set-Cookie')))).to.eql(true));",
+                  "if (j.success && d.accessToken != null) pm.variables.set('token',d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-07 · Đúng hồ sơ, ẩn mật khẩu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đúng hồ sơ, ẩn mật khẩu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đúng hồ sơ, ẩn mật khẩu\",()=>pm.expect(Boolean(d.email===v('email') && !('password' in d) && !('refreshToken' in d))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-08 · Cấp lại phiên qua cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cấp lại phiên qua cookie. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Cấp lại phiên qua cookie\",()=>pm.expect(Boolean(d.accessToken && d.user.email===v('email') && /refreshToken=.*HttpOnly/i.test(pm.response.headers.get('Set-Cookie')))).to.eql(true));",
+                  "if (j.success && d.accessToken != null) pm.variables.set('token',d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-09 · Đăng xuất và xóa cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng xuất và xóa cookie. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng xuất và xóa cookie\",()=>pm.expect(Boolean(/refreshToken=;/.test(pm.response.headers.get('Set-Cookie')))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-10 · Không làm mới sau khi thoát",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Không làm mới sau khi thoát. Mong đợi HTTP 401. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Không làm mới sau khi thoát\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-11 · Đăng nhập lại để bắt đầu nghiệp vụ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{pw}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng nhập lại để bắt đầu nghiệp vụ. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng nhập lại để bắt đầu nghiệp vụ\",()=>pm.expect(Boolean(d.user.email===v('email'))).to.eql(true));",
+                  "if (j.success && d.accessToken != null) pm.variables.set('token',d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 · Khu trọ, phòng và người thuê",
+      "item": [
+        {
+          "name": "API-12 · Từ chối khu thiếu địa chỉ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"An Hòa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Từ chối khu thiếu địa chỉ. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Từ chối khu thiếu địa chỉ\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-13 · Tạo khu An Hòa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"An Hòa\",\n  \"address\": \"12 Đường Mẫu, TP.HCM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tạo khu An Hòa. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tạo khu An Hòa\",()=>pm.expect(Boolean(d.name==='An Hòa' && d.id)).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('pid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-14 · Tìm đúng khu trọ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties?search=An",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "An"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tìm đúng khu trọ. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tìm đúng khu trọ\",()=>pm.expect(Boolean(d.length===1 && d[0].id===v('pid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-15 · Đọc chi tiết khu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties",
+                "{{pid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đọc chi tiết khu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đọc chi tiết khu\",()=>pm.expect(Boolean(d.id===v('pid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-16 · Cập nhật mô tả khu",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties",
+                "{{pid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Dữ liệu QA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cập nhật mô tả khu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Cập nhật mô tả khu\",()=>pm.expect(Boolean(d.description==='Dữ liệu QA')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-17 · Từ chối giá phòng âm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{pid}}\",\n  \"roomNumber\": \"101\",\n  \"floor\": 1,\n  \"area\": 25,\n  \"basePrice\": -1,\n  \"status\": \"AVAILABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Từ chối giá phòng âm. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Từ chối giá phòng âm\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-18 · Tạo phòng 101 còn trống",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{pid}}\",\n  \"roomNumber\": \"101\",\n  \"floor\": 1,\n  \"area\": 25,\n  \"basePrice\": 3000000,\n  \"status\": \"AVAILABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tạo phòng 101 còn trống. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tạo phòng 101 còn trống\",()=>pm.expect(Boolean(d.status==='AVAILABLE' && d.propertyId===v('pid'))).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('rid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-19 · Chặn trùng số phòng trong khu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{pid}}\",\n  \"roomNumber\": \"101\",\n  \"floor\": 1,\n  \"area\": 25,\n  \"basePrice\": 3000000,\n  \"status\": \"AVAILABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn trùng số phòng trong khu. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn trùng số phòng trong khu\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-20 · Lọc phòng trống đúng khu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms?propertyId={{pid}}&status=AVAILABLE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ],
+              "query": [
+                {
+                  "key": "propertyId",
+                  "value": "{{pid}}"
+                },
+                {
+                  "key": "status",
+                  "value": "AVAILABLE"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Lọc phòng trống đúng khu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Lọc phòng trống đúng khu\",()=>pm.expect(Boolean(d.length===1 && d[0].id===v('rid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-21 · Chuyển phòng sang bảo trì",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"MAINTENANCE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chuyển phòng sang bảo trì. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Chuyển phòng sang bảo trì\",()=>pm.expect(Boolean(d.status==='MAINTENANCE')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-22 · Thiếu số điện thoại",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Nguyễn Hà An\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Thiếu số điện thoại. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Thiếu số điện thoại\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-23 · Lưu tên người thuê có dấu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Nguyễn Hà An\",\n  \"phone\": \"0900000000\",\n  \"email\": \"demo@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Lưu tên người thuê có dấu. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Lưu tên người thuê có dấu\",()=>pm.expect(Boolean(d.fullName==='Nguyễn Hà An')).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('tid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-24 · Danh sách người thuê của A",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Danh sách người thuê của A. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Danh sách người thuê của A\",()=>pm.expect(Boolean(d.length===1 && d[0].id===v('tid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-25 · Chi tiết đúng người",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants",
+                "{{tid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Chi tiết đúng người. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Chi tiết đúng người\",()=>pm.expect(Boolean(d.id===v('tid') && d.phone==='0900000000')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-26 · Sửa địa chỉ người thuê",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants",
+                "{{tid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"TP.HCM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sửa địa chỉ người thuê. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Sửa địa chỉ người thuê\",()=>pm.expect(Boolean(d.address==='TP.HCM')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 · Hợp đồng và trạng thái phòng",
+      "item": [
+        {
+          "name": "API-27 · Chặn hợp đồng khi phòng bảo trì",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"tenantId\": \"{{tid}}\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"monthlyRent\": 3000000,\n  \"deposit\": 3000000,\n  \"electricityPrice\": 3500,\n  \"waterPrice\": 15000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn hợp đồng khi phòng bảo trì. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn hợp đồng khi phòng bảo trì\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-28 · Mở lại phòng trống",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"AVAILABLE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mở lại phòng trống. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Mở lại phòng trống\",()=>pm.expect(Boolean(d.status==='AVAILABLE')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-29 · Chặn ngày kết thúc trước ngày bắt đầu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"tenantId\": \"{{tid}}\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"2020-01-01\",\n  \"monthlyRent\": 3000000,\n  \"deposit\": 3000000,\n  \"electricityPrice\": 3500,\n  \"waterPrice\": 15000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn ngày kết thúc trước ngày bắt đầu. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn ngày kết thúc trước ngày bắt đầu\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-30 · Kích hoạt hợp đồng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"tenantId\": \"{{tid}}\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"monthlyRent\": 3000000,\n  \"deposit\": 3000000,\n  \"electricityPrice\": 3500,\n  \"waterPrice\": 15000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Kích hoạt hợp đồng. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Kích hoạt hợp đồng\",()=>pm.expect(Boolean(d.status==='ACTIVE' && d.monthlyRent===3000000)).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('cid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-31 · Chặn hợp đồng ACTIVE thứ hai",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"tenantId\": \"{{tid}}\",\n  \"startDate\": \"{{start}}\",\n  \"endDate\": \"{{end}}\",\n  \"monthlyRent\": 3000000,\n  \"deposit\": 3000000,\n  \"electricityPrice\": 3500,\n  \"waterPrice\": 15000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn hợp đồng ACTIVE thứ hai. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn hợp đồng ACTIVE thứ hai\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-32 · Phòng tự chuyển OCCUPIED",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Phòng tự chuyển OCCUPIED. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Phòng tự chuyển OCCUPIED\",()=>pm.expect(Boolean(d.status==='OCCUPIED')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-33 · Có đúng một hợp đồng hiệu lực",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts?status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Có đúng một hợp đồng hiệu lực. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Có đúng một hợp đồng hiệu lực\",()=>pm.expect(Boolean(d.length===1 && d[0].id===v('cid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-34 · Liên kết đúng phòng và người thuê",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Liên kết đúng phòng và người thuê. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Liên kết đúng phòng và người thuê\",()=>pm.expect(Boolean(d.roomId===v('rid') && d.tenantId===v('tid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-35 · Sửa ghi chú hợp đồng",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Đã nhận cọc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sửa ghi chú hợp đồng. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Sửa ghi chú hợp đồng\",()=>pm.expect(Boolean(d.note==='Đã nhận cọc')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 · Điện nước",
+      "item": [
+        {
+          "name": "API-36 · Chặn điện giảm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"electricOld\": 100,\n  \"electricNew\": 99,\n  \"waterOld\": 20,\n  \"waterNew\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn điện giảm. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn điện giảm\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-37 · Chặn nước giảm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"electricOld\": 100,\n  \"electricNew\": 150,\n  \"waterOld\": 20,\n  \"waterNew\": 19\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn nước giảm. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn nước giảm\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-38 · Ghi 50 kWh và 5 m³",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"electricOld\": 100,\n  \"electricNew\": 150,\n  \"waterOld\": 20,\n  \"waterNew\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ghi 50 kWh và 5 m³. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Ghi 50 kWh và 5 m³\",()=>pm.expect(Boolean(d.electricUsed===50 && d.waterUsed===5 && d.electricCost===175000 && d.waterCost===75000)).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('uid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-39 · Chặn ghi trùng kỳ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"{{rid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"electricOld\": 100,\n  \"electricNew\": 150,\n  \"waterOld\": 20,\n  \"waterNew\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn ghi trùng kỳ. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn ghi trùng kỳ\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-40 · Đúng một kỳ của phòng",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities?roomId={{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ],
+              "query": [
+                {
+                  "key": "roomId",
+                  "value": "{{rid}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đúng một kỳ của phòng. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đúng một kỳ của phòng\",()=>pm.expect(Boolean(d.length===1 && d[0].id===v('uid'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-41 · Đọc lại hai chỉ số cuối",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "{{uid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đọc lại hai chỉ số cuối. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đọc lại hai chỉ số cuối\",()=>pm.expect(Boolean(d.electricNew===150 && d.waterNew===25)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-42 · Chỉnh thử chỉ số điện lên 151",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "{{uid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"electricNew\": 151\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chỉnh thử chỉ số điện lên 151. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Chỉnh thử chỉ số điện lên 151\",()=>pm.expect(Boolean(d.electricCost===178500)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-43 · Trả chỉ số về 150 trước khi lập hóa đơn",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "{{uid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"electricNew\": 150\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Trả chỉ số về 150 trước khi lập hóa đơn. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Trả chỉ số về 150 trước khi lập hóa đơn\",()=>pm.expect(Boolean(d.electricCost===175000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-44 · Gợi ý 150 và 25 cho kỳ sau",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/room/{{rid}}/latest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "room",
+                "{{rid}}",
+                "latest"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Gợi ý 150 và 25 cho kỳ sau. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Gợi ý 150 và 25 cho kỳ sau\",()=>pm.expect(Boolean(d.suggestedElectricOld===150 && d.suggestedWaterOld===25)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 · Hóa đơn, PDF và thư thử",
+      "item": [
+        {
+          "name": "API-45 · Tạm tính 3.250.000 đồng trước phụ phí",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/preview?contractId={{cid}}&month={{month}}&year={{year}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "preview"
+              ],
+              "query": [
+                {
+                  "key": "contractId",
+                  "value": "{{cid}}"
+                },
+                {
+                  "key": "month",
+                  "value": "{{month}}"
+                },
+                {
+                  "key": "year",
+                  "value": "{{year}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tạm tính 3.250.000 đồng trước phụ phí. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tạm tính 3.250.000 đồng trước phụ phí\",()=>pm.expect(Boolean(d.subtotal===3250000 && !d.alreadyExists && d.electricCharge===175000 && d.waterCharge===75000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-46 · Tự lấy tiền phòng và điện nước",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contractId\": \"{{cid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"dueDate\": \"{{due}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tự lấy tiền phòng và điện nước. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tự lấy tiền phòng và điện nước\",()=>pm.expect(Boolean(d.totalAmount===3250000 && d.roomCharge===3000000 && d.status==='UNPAID')).to.eql(true));",
+                  "if (j.success && d.id != null) pm.variables.set('iid',d.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-47 · Chặn lập lại hóa đơn cùng kỳ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contractId\": \"{{cid}}\",\n  \"month\": \"{{month}}\",\n  \"year\": \"{{year}}\",\n  \"dueDate\": \"{{due}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn lập lại hóa đơn cùng kỳ. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn lập lại hóa đơn cùng kỳ\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-48 · Cộng 50.000 Internet thành 3.300.000",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Internet\",\n      \"amount\": 50000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Cộng 50.000 Internet thành 3.300.000. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Cộng 50.000 Internet thành 3.300.000\",()=>pm.expect(Boolean(d.totalAmount===3300000 && d.extraFee===50000 && d.items.length===1)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-49 · Đối chiếu tổng danh sách",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices?contractId={{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "contractId",
+                  "value": "{{cid}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đối chiếu tổng danh sách. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đối chiếu tổng danh sách\",()=>pm.expect(Boolean(d.length===1 && j.summary.remainingAmount===3300000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-50 · Hóa đơn có chỉ số và phí Internet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Hóa đơn có chỉ số và phí Internet. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Hóa đơn có chỉ số và phí Internet\",()=>pm.expect(Boolean(d.utilityReading.electricNew===150 && d.items[0].name==='Internet' && d.remainingAmount===3300000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-51 · Chặn xóa hợp đồng đã có hóa đơn",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Chặn xóa hợp đồng đã có hóa đơn. Mong đợi HTTP 409. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn xóa hợp đồng đã có hóa đơn\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-52 · Tải hóa đơn PDF trước thu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "pdf"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tải hóa đơn PDF trước thu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Đúng kiểu tệp PDF\",()=>pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test(\"Có chữ ký PDF và nội dung\",()=>{pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); pm.expect(pm.response.responseSize).to.be.above(1000);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-53 · Chặn email sai định dạng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/send-reminder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "send-reminder"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"abc@x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn email sai định dạng. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn email sai định dạng\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-54 · Nhắc thanh toán qua máy chủ thư thử",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/send-reminder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "send-reminder"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\",\n  \"message\": \"Kiểm thử trên dữ liệu mẫu.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Nhắc thanh toán qua máy chủ thư thử. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Nhắc thanh toán qua máy chủ thư thử\",()=>pm.expect(Boolean(d.to==='demo@example.com' && d.messageId && (d.mode==='smtp' || (d.mode==='ethereal' && /^https:\\/\\//.test(d.previewUrl))))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 · Phân quyền trên ba tài khoản mẫu",
+      "item": [
+        {
+          "name": "API-55 · Đăng ký Tài khoản thuê",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{renter}}\",\n  \"fullName\": \"Tài khoản thuê\",\n  \"password\": \"{{pw}}\",\n  \"role\": \"TENANT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng ký Tài khoản thuê. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng ký Tài khoản thuê\",()=>pm.expect(Boolean(d.role==='TENANT' && !('password' in d) && d.email===v('renter'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-56 · Đăng nhập Tài khoản thuê và kiểm tra HttpOnly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{renter}}\",\n  \"password\": \"{{pw}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng nhập Tài khoản thuê và kiểm tra HttpOnly. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng nhập Tài khoản thuê và kiểm tra HttpOnly\",()=>pm.expect(Boolean(d.accessToken && d.user.role==='TENANT' && /refreshToken=.*HttpOnly/i.test(pm.response.headers.get('Set-Cookie')))).to.eql(true));",
+                  "if (j.success && d.accessToken != null) pm.variables.set('tt',d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-57 · TENANT không quản trị properties",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị properties. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị properties\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-58 · TENANT không quản trị rooms",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị rooms. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị rooms\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-59 · TENANT không quản trị tenants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị tenants. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị tenants\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-60 · TENANT không quản trị contracts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị contracts. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị contracts\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-61 · TENANT không quản trị utilities",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị utilities. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị utilities\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-62 · TENANT không quản trị invoices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị invoices. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị invoices\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-63 · TENANT không quản trị dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "TENANT không quản trị dashboard. Mong đợi HTTP 403. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"TENANT không quản trị dashboard\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-64 · Đăng ký Chủ trọ B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{other}}\",\n  \"fullName\": \"Chủ trọ B\",\n  \"password\": \"{{pw}}\",\n  \"role\": \"LANDLORD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng ký Chủ trọ B. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng ký Chủ trọ B\",()=>pm.expect(Boolean(d.role==='LANDLORD' && !('password' in d) && d.email===v('other'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-65 · Đăng nhập Chủ trọ B và kiểm tra HttpOnly",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{other}}\",\n  \"password\": \"{{pw}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đăng nhập Chủ trọ B và kiểm tra HttpOnly. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đăng nhập Chủ trọ B và kiểm tra HttpOnly\",()=>pm.expect(Boolean(d.accessToken && d.user.role==='LANDLORD' && /refreshToken=.*HttpOnly/i.test(pm.response.headers.get('Set-Cookie')))).to.eql(true));",
+                  "if (j.success && d.accessToken != null) pm.variables.set('bt',d.accessToken);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-66 · B không thấy phòng của A",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "B không thấy phòng của A. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"B không thấy phòng của A\",()=>pm.expect(Boolean(d.length===0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-67 · Tách dữ liệu A và B khi đọc khu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties",
+                "{{pid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc khu. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc khu\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-68 · Tách dữ liệu A và B khi đọc phòng",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc phòng. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc phòng\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-69 · Tách dữ liệu A và B khi đọc người thuê",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants",
+                "{{tid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc người thuê. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc người thuê\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-70 · Tách dữ liệu A và B khi đọc hợp đồng",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc hợp đồng. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc hợp đồng\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-71 · Tách dữ liệu A và B khi đọc điện nước",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "{{uid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc điện nước. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc điện nước\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-72 · Tách dữ liệu A và B khi đọc hóa đơn",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tách dữ liệu A và B khi đọc hóa đơn. Mong đợi HTTP 404. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Tách dữ liệu A và B khi đọc hóa đơn\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-73 · KPI của B bằng 0",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bt}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "KPI của B bằng 0. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"KPI của B bằng 0\",()=>pm.expect(Boolean(d.overview.totalRooms===0 && d.financials.invoicedAmount===0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 · Thu tiền và Dashboard",
+      "item": [
+        {
+          "name": "API-74 · Kỳ chưa thu còn 3.300.000",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard?month={{month}}&year={{year}}&propertyId={{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "{{month}}"
+                },
+                {
+                  "key": "year",
+                  "value": "{{year}}"
+                },
+                {
+                  "key": "propertyId",
+                  "value": "{{pid}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Kỳ chưa thu còn 3.300.000. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Kỳ chưa thu còn 3.300.000\",()=>pm.expect(Boolean(d.revenueChart.length===6 && d.overview.occupiedRooms===1 && d.financials.invoicedAmount===3300000 && d.financials.paidForPeriod===0 && d.financials.outstandingAmount===3300000 && d.financials.totalDebtAllTime===3300000 && d.financials.collectedThisMonth===0 && d.recentPayments.length===0 && d.recentInvoices[0].remainingAmount===3300000 && d.revenueChart[5].paidAmount===0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-75 · Chặn giao dịch 0 đồng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 0,\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn giao dịch 0 đồng. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn giao dịch 0 đồng\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-76 · Ghi thử 100.000 tiền mặt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100000,\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ghi thử 100.000 tiền mặt. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Ghi thử 100.000 tiền mặt\",()=>pm.expect(Boolean(d.remainingAmount===3200000)).to.eql(true));",
+                  "if (j.success && j.payment.id != null) pm.variables.set('payId',j.payment.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-77 · Hủy thu thử và trả về nợ ban đầu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments/{{payId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments",
+                "{{payId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Hủy thu thử và trả về nợ ban đầu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Hủy thu thử và trả về nợ ban đầu\",()=>pm.expect(Boolean(d.remainingAmount===3300000 && d.paidAmount===0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-78 · Thu 1.000.000 tiền mặt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1000000,\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Thu 1.000.000 tiền mặt. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Thu 1.000.000 tiền mặt\",()=>pm.expect(Boolean(d.remainingAmount===2300000 && d.paidAmount===1000000 && d.status==='UNPAID')).to.eql(true));",
+                  "if (j.success && j.payment.id != null) pm.variables.set('first',j.payment.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-79 · Sau thu lần một còn nợ 2.300.000",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard?month={{month}}&year={{year}}&propertyId={{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "{{month}}"
+                },
+                {
+                  "key": "year",
+                  "value": "{{year}}"
+                },
+                {
+                  "key": "propertyId",
+                  "value": "{{pid}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Sau thu lần một còn nợ 2.300.000. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Sau thu lần một còn nợ 2.300.000\",()=>pm.expect(Boolean(d.revenueChart.length===6 && d.overview.occupiedRooms===1 && d.financials.invoicedAmount===3300000 && d.financials.paidForPeriod===1000000 && d.financials.outstandingAmount===2300000 && d.financials.totalDebtAllTime===2300000 && d.financials.collectedThisMonth===1000000 && d.recentPayments.length===1 && d.recentInvoices[0].remainingAmount===2300000 && d.revenueChart[5].paidAmount===1000000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-80 · Chặn xóa hóa đơn đã thu tiền",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Chặn xóa hóa đơn đã thu tiền. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn xóa hóa đơn đã thu tiền\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-81 · Chặn thu dư 1 đồng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2300001,\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Chặn thu dư 1 đồng. Mong đợi HTTP 400. Kiểm tra phản hồi lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(false));",
+                  "pm.test(\"Chặn thu dư 1 đồng\",()=>pm.expect(Boolean(typeof j.message === 'string' && j.message.length > 0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-82 · Thu nốt 2.300.000 chuyển khoản",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2300000,\n  \"method\": \"BANK_TRANSFER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Thu nốt 2.300.000 chuyển khoản. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Thu nốt 2.300.000 chuyển khoản\",()=>pm.expect(Boolean(d.remainingAmount===0 && d.status==='PAID' && d.payments.length===2)).to.eql(true));",
+                  "if (j.success && j.payment.id != null) pm.variables.set('second',j.payment.id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-83 · Đã thu đủ và không còn nợ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard?month={{month}}&year={{year}}&propertyId={{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "{{month}}"
+                },
+                {
+                  "key": "year",
+                  "value": "{{year}}"
+                },
+                {
+                  "key": "propertyId",
+                  "value": "{{pid}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đã thu đủ và không còn nợ. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Đã thu đủ và không còn nợ\",()=>pm.expect(Boolean(d.revenueChart.length===6 && d.overview.occupiedRooms===1 && d.financials.invoicedAmount===3300000 && d.financials.paidForPeriod===3300000 && d.financials.outstandingAmount===0 && d.financials.totalDebtAllTime===0 && d.financials.collectedThisMonth===3300000 && d.recentPayments.length===2 && d.recentInvoices[0].remainingAmount===0 && d.revenueChart[5].paidAmount===3300000)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-84 · Tải PDF sau hai lần thanh toán",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "pdf"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tải PDF sau hai lần thanh toán. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Đúng kiểu tệp PDF\",()=>pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test(\"Có chữ ký PDF và nội dung\",()=>{pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); pm.expect(pm.response.responseSize).to.be.above(1000);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-85 · Gửi xác nhận đã thu đủ qua hộp thư thử",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/send-reminder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "send-reminder"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@example.com\",\n  \"message\": \"Kiểm thử trên dữ liệu mẫu.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Gửi xác nhận đã thu đủ qua hộp thư thử. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Gửi xác nhận đã thu đủ qua hộp thư thử\",()=>pm.expect(Boolean(d.to==='demo@example.com' && d.messageId && (d.mode==='smtp' || (d.mode==='ethereal' && /^https:\\/\\//.test(d.previewUrl))))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 · Lập hàng loạt và dọn dữ liệu mẫu của lượt chạy",
+      "item": [
+        {
+          "name": "API-86 · Tạo một hóa đơn kỳ khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/generate-monthly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "generate-monthly"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{pid}}\",\n  \"month\": \"{{bm}}\",\n  \"year\": \"{{year}}\",\n  \"dueDate\": \"{{due}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tạo một hóa đơn kỳ khác. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('bm',pm.variables.get('month')===1?2:1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Tạo một hóa đơn kỳ khác\",()=>pm.expect(Boolean(d.createdCount===1 && d.skippedCount===0)).to.eql(true));",
+                  "if (j.success && d.created[0].id != null) pm.variables.set('bid',d.created[0].id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-87 · Lặp lại và bỏ qua hợp đồng đã có",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/generate-monthly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "generate-monthly"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{pid}}\",\n  \"month\": \"{{bm}}\",\n  \"year\": \"{{year}}\",\n  \"dueDate\": \"{{due}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Lặp lại và bỏ qua hợp đồng đã có. Mong đợi HTTP 201. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Lặp lại và bỏ qua hợp đồng đã có\",()=>pm.expect(Boolean(d.createdCount===0 && d.skippedCount===1)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-88 · Xóa hóa đơn tạo hàng loạt của lượt thử",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{bid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{bid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa hóa đơn tạo hàng loạt của lượt thử. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-89 · Hoàn tác giao dịch mẫu, còn đã thu 1000000",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments/{{second}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments",
+                "{{second}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Hoàn tác giao dịch mẫu, còn đã thu 1000000. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Hoàn tác giao dịch mẫu, còn đã thu 1000000\",()=>pm.expect(Boolean(d.paidAmount===1000000 && d.status==='UNPAID')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-90 · Hoàn tác giao dịch mẫu, còn đã thu 0",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}/payments/{{first}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}",
+                "payments",
+                "{{first}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Hoàn tác giao dịch mẫu, còn đã thu 0. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Hoàn tác giao dịch mẫu, còn đã thu 0\",()=>pm.expect(Boolean(d.paidAmount===0 && d.status==='UNPAID')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-91 · Xóa hóa đơn trống giao dịch",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invoices/{{iid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invoices",
+                "{{iid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa hóa đơn trống giao dịch. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-92 · Xóa kỳ điện nước mẫu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/utilities/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "utilities",
+                "{{uid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa kỳ điện nước mẫu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-93 · Thanh lý hợp đồng",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}/terminate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}",
+                "terminate"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Thanh lý hợp đồng. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Thanh lý hợp đồng\",()=>pm.expect(Boolean(d.status==='TERMINATED')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-94 · Sau thanh lý, phòng trở lại trống",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Sau thanh lý, phòng trở lại trống. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Sau thanh lý, phòng trở lại trống\",()=>pm.expect(Boolean(d.status==='AVAILABLE')).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-95 · Xóa hợp đồng mẫu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contracts/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contracts",
+                "{{cid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa hợp đồng mẫu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-96 · Xóa người thuê mẫu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tenants/{{tid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tenants",
+                "{{tid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa người thuê mẫu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-97 · Xóa phòng mẫu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rooms/{{rid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rooms",
+                "{{rid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa phòng mẫu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-98 · Xóa khu trọ mẫu",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{pid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "properties",
+                "{{pid}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Xóa khu trọ mẫu. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-99 · Dữ liệu nghiệp vụ của A đã được dọn",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Dữ liệu nghiệp vụ của A đã được dọn. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));",
+                  "pm.test(\"Dữ liệu nghiệp vụ của A đã được dọn\",()=>pm.expect(Boolean(d.overview.totalProperties===0 && d.overview.totalRooms===0 && d.overview.totalTenants===0 && d.financials.totalDebtAllTime===0)).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-100 · Xóa cookie cuối phiên thử",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Xóa cookie cuối phiên thử. Mong đợi HTTP 200. Chạy theo thứ tự từ đầu bộ kiểm thử."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json(), d = j.data, v = k=>pm.variables.get(k);",
+                  "pm.test(\"Cờ success đúng\",()=>pm.expect(j.success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}
